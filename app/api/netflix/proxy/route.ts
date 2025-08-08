@@ -3,6 +3,10 @@ import { NextRequest, NextResponse } from 'next/server';
 // Netflix domains we'll proxy
 const NETFLIX_DOMAINS = ['netflix.com', 'nflxvideo.net', 'nflximg.net', 'nflxext.com'];
 
+// TEE backend configuration
+const TEE_BACKEND_URL = process.env.TEE_BACKEND_URL || 'http://localhost:3001';
+const TEE_ENABLED = process.env.TEE_ENABLED === 'true';
+
 // Headers to remove from Netflix responses
 const HEADERS_TO_REMOVE = [
   'x-frame-options',
@@ -17,12 +21,36 @@ const HEADERS_TO_REMOVE = [
   'strict-transport-security'
 ];
 
+// Helper function to get cookies from TEE
+async function getTEECookies(sessionToken: string, domain: string): Promise<string | null> {
+  if (!TEE_ENABLED) return null;
+  
+  try {
+    const response = await fetch(`${TEE_BACKEND_URL}/api/tee/proxy/cookies/${domain}`, {
+      headers: {
+        'Authorization': `Bearer ${sessionToken}`,
+      },
+    });
+    
+    if (response.ok) {
+      const data = await response.json();
+      return data.cookieHeader;
+    }
+  } catch (error) {
+    console.error('[Proxy] Failed to get TEE cookies:', error);
+  }
+  
+  return null;
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { url, method = 'GET', headers = {}, body: requestBody } = body;
+    const { url, method = 'GET', headers = {}, body: requestBody, sessionToken } = body;
 
     console.log('[Proxy] Received request for:', url);
+    console.log('[Proxy] TEE enabled:', TEE_ENABLED);
+    console.log('[Proxy] Has session token:', !!sessionToken);
 
     // Validate URL
     const targetUrl = new URL(url);
@@ -47,6 +75,26 @@ export async function POST(request: NextRequest) {
     proxyHeaders.set('Cache-Control', 'no-cache');
     proxyHeaders.delete('Origin');
     proxyHeaders.delete('Referer');
+    
+    // Get cookies from TEE if available
+    if (TEE_ENABLED && sessionToken) {
+      const teeCookies = await getTEECookies(sessionToken, targetUrl.hostname);
+      if (teeCookies) {
+        console.log('[Proxy] Adding TEE cookies for domain:', targetUrl.hostname);
+        console.log('[Proxy] Cookie preview:', teeCookies.substring(0, 100) + '...');
+        // Merge with existing cookies if any
+        const existingCookies = proxyHeaders.get('Cookie');
+        if (existingCookies) {
+          proxyHeaders.set('Cookie', `${existingCookies}; ${teeCookies}`);
+        } else {
+          proxyHeaders.set('Cookie', teeCookies);
+        }
+      } else {
+        console.log('[Proxy] No TEE cookies available for token:', sessionToken.substring(0, 20) + '...');
+      }
+    } else {
+      console.log('[Proxy] TEE disabled or no session token. TEE_ENABLED:', TEE_ENABLED, 'Has token:', !!sessionToken);
+    }
 
     // Make the request to Netflix
     console.log('[Proxy] Fetching from Netflix...');
@@ -86,8 +134,15 @@ export async function POST(request: NextRequest) {
     // Clone the response headers and remove security headers
     const responseHeaders = new Headers(response.headers);
     
+    // Log original headers for debugging
+    console.log('[Proxy] Original X-Frame-Options:', response.headers.get('x-frame-options'));
+    console.log('[Proxy] Original CSP:', response.headers.get('content-security-policy'));
+    
     HEADERS_TO_REMOVE.forEach(header => {
-      responseHeaders.delete(header);
+      if (responseHeaders.has(header)) {
+        console.log('[Proxy] Removing header:', header);
+        responseHeaders.delete(header);
+      }
     });
 
     // Add permissive headers
@@ -95,6 +150,8 @@ export async function POST(request: NextRequest) {
     responseHeaders.set('Access-Control-Allow-Methods', '*');
     responseHeaders.set('Access-Control-Allow-Headers', '*');
     responseHeaders.set('X-Frame-Options', 'ALLOWALL');
+    
+    console.log('[Proxy] Final X-Frame-Options:', responseHeaders.get('x-frame-options'));
 
     // Remove content-encoding header to avoid decoding issues
     responseHeaders.delete('content-encoding');

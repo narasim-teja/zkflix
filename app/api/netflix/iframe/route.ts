@@ -3,6 +3,17 @@ import { NextRequest, NextResponse } from 'next/server';
 export async function GET(request: NextRequest) {
   console.log('[iframe route] Serving Netflix iframe loader...');
   
+  // Get session token from cookies
+  const sessionToken = request.cookies.get('tee_session_token')?.value;
+  
+  // Get requested path from query params
+  const url = new URL(request.url);
+  const requestedPath = url.searchParams.get('path') || (sessionToken ? '/browse' : '/');
+  
+  console.log('[iframe route] Has session token:', !!sessionToken);
+  console.log('[iframe route] Requested path:', requestedPath);
+  console.log('[iframe route] Loading URL:', `https://www.netflix.com${requestedPath}`);
+  
   // Instead of redirecting, we'll fetch Netflix content directly through our proxy
   // and serve it from this endpoint
   
@@ -15,12 +26,13 @@ export async function GET(request: NextRequest) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        url: 'https://www.netflix.com',
+        url: `https://www.netflix.com${requestedPath}`,
         method: 'GET',
         headers: {
           'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
           'Accept-Language': 'en-US,en;q=0.9',
-        }
+        },
+        sessionToken: sessionToken // Pass the session token
       })
     });
 
@@ -35,6 +47,68 @@ export async function GET(request: NextRequest) {
     const modifiedHtml = html.replace(
       '</head>',
       `<script>
+        // Store session info
+        window.zkflixSession = ${sessionToken ? 'true' : 'false'};
+        
+        // Prevent direct navigation to Netflix
+        const originalAssign = window.location.assign;
+        const originalReplace = window.location.replace;
+        const originalReload = window.location.reload;
+        
+        window.location.assign = function(url) {
+          console.log('[zkflix] Blocked location.assign:', url);
+        };
+        
+        window.location.replace = function(url) {
+          console.log('[zkflix] Blocked location.replace:', url);
+        };
+        
+        // Intercept all navigation attempts
+        const originalPushState = history.pushState;
+        const originalReplaceState = history.replaceState;
+        
+        history.pushState = function(state, title, url) {
+          console.log('[zkflix] Intercepted pushState navigation to:', url);
+          // Block all history navigation to prevent errors
+          console.log('[zkflix] Blocked pushState navigation');
+        };
+        
+        history.replaceState = function(state, title, url) {
+          console.log('[zkflix] Intercepted replaceState navigation to:', url);
+          // Block all history navigation to prevent errors
+          console.log('[zkflix] Blocked replaceState navigation');
+        };
+        
+        // Intercept link clicks
+        document.addEventListener('click', function(e) {
+          const link = e.target.closest('a');
+          if (link && link.href) {
+            const url = new URL(link.href);
+            if (url.hostname === 'www.netflix.com') {
+              console.log('[zkflix] Navigating to Netflix page:', url.pathname);
+              e.preventDefault();
+              e.stopPropagation();
+              
+              // Send message to parent to reload iframe with new URL
+              if (window.parent && window.parent !== window) {
+                window.parent.postMessage({
+                  type: 'NETFLIX_NAVIGATION',
+                  path: url.pathname + url.search
+                }, '*');
+              } else {
+                // Fallback: reload current page
+                window.location.reload();
+              }
+              return false;
+            } else if (url.hostname !== window.location.hostname) {
+              console.log('[zkflix] Blocked external link click to:', url.href);
+              e.preventDefault();
+              e.stopPropagation();
+              return false;
+            }
+          }
+        }, true);
+        
         // Override fetch to ensure it goes through our proxy
         const originalFetch = window.fetch;
         window.fetch = function(...args) {
@@ -59,7 +133,27 @@ export async function GET(request: NextRequest) {
           return xhr;
         };
         
-        console.log('[zkflix] Netflix content loaded through proxy');
+        console.log('[zkflix] Netflix content loaded through proxy. Session active:', window.zkflixSession);
+        console.log('[zkflix] Page title:', document.title);
+        console.log('[zkflix] Page URL:', window.location.href);
+        
+        // Check if we're on the login page
+        if (document.title.includes('Sign In') || document.body.innerHTML.includes('Sign In')) {
+          console.log('[zkflix] WARNING: Netflix is showing login page despite having session!');
+        }
+        
+        // Check for content
+        setTimeout(() => {
+          const movieElements = document.querySelectorAll('[data-uia="billboard"], .billboard, .slider, [data-uia="slider"]');
+          console.log('[zkflix] Found', movieElements.length, 'content elements');
+        }, 2000);
+        
+        // Override window.open to prevent popups to Netflix
+        const originalOpen = window.open;
+        window.open = function(url, target, features) {
+          console.log('[zkflix] Blocked window.open to:', url);
+          return null;
+        };
       </script>
       </head>`
     );

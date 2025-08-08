@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Loader2, AlertCircle, CheckCircle, RefreshCw } from 'lucide-react';
 import ProxyTest from './ProxyTest';
+import TEEIntegration from './TEEIntegration';
 
 export default function NetflixWrapper() {
   const [swStatus, setSwStatus] = useState<'registering' | 'active' | 'error' | 'unsupported'>('registering');
@@ -87,6 +88,27 @@ export default function NetflixWrapper() {
           setInterceptedRequests(prev => [...prev, event.data.url]);
         }
       });
+      
+      // Listen for navigation messages from iframe
+      const handleIframeMessage = (event: MessageEvent) => {
+        if (event.data.type === 'NETFLIX_NAVIGATION') {
+          console.log('Navigation request from iframe:', event.data.path);
+          // Reload iframe with new path
+          const iframe = document.querySelector('iframe') as HTMLIFrameElement;
+          if (iframe) {
+            // Create new iframe src with the requested path
+            const newSrc = `/api/netflix/iframe?path=${encodeURIComponent(event.data.path)}`;
+            iframe.src = newSrc;
+          }
+        }
+      };
+      
+      window.addEventListener('message', handleIframeMessage);
+      
+      // Cleanup
+      return () => {
+        window.removeEventListener('message', handleIframeMessage);
+      };
 
       // Force page reload if service worker was updated
       let refreshing = false;
@@ -215,6 +237,7 @@ export default function NetflixWrapper() {
             </div>
           </div>
           <ProxyTest />
+          <TEEIntegration />
         </div>
       )}
 
@@ -260,7 +283,7 @@ export default function NetflixWrapper() {
             <AlertCircle className="h-12 w-12 text-orange-500 mx-auto mb-4" />
             <h2 className="text-2xl font-bold mb-2">Browser Not Supported</h2>
             <p className="text-muted-foreground mb-4">
-              Your browser doesn't support Service Workers, which are required for zkflix to work.
+              Your browser does not support Service Workers, which are required for zkflix to work.
               Please try using a modern browser like Chrome, Firefox, or Edge.
             </p>
             <Button

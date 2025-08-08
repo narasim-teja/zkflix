@@ -1,13 +1,72 @@
 // Service worker to handle Netflix iframe embedding and request interception
-// Version: 3.0 - Direct proxy serving
-const CACHE_NAME = 'zkflix-v3';
+// Version: 4.0 - TEE integration
+const CACHE_NAME = 'zkflix-v4';
 const NETFLIX_DOMAINS = ['netflix.com', 'nflxvideo.net', 'nflximg.net', 'nflxext.com'];
 const PROXY_ENDPOINT = '/api/netflix/proxy';
 
-console.log('[SW] Service Worker version 3.0 loading...');
+console.log('[SW] Service Worker version 4.0 loading...');
+
+// Store session token
+let sessionToken = null;
+
+// Simple storage using Cache API
+const tokenStorage = {
+  async get() {
+    try {
+      const cache = await caches.open('token-cache');
+      const response = await cache.match('session-token');
+      if (response) {
+        const data = await response.json();
+        return data.token;
+      }
+    } catch (e) {
+      console.error('[SW] Error reading token from cache:', e);
+    }
+    return null;
+  },
+  
+  async set(token) {
+    try {
+      const cache = await caches.open('token-cache');
+      await cache.put('session-token', new Response(JSON.stringify({ token }), {
+        headers: { 'Content-Type': 'application/json' }
+      }));
+    } catch (e) {
+      console.error('[SW] Error storing token in cache:', e);
+    }
+  },
+  
+  async clear() {
+    try {
+      await caches.delete('token-cache');
+    } catch (e) {
+      console.error('[SW] Error clearing token cache:', e);
+    }
+  }
+};
+
+// Function to get session token
+async function getSessionToken() {
+  // First check memory
+  if (sessionToken) {
+    console.log('[SW] Using memory-cached session token');
+    return sessionToken;
+  }
+  
+  // Then check persistent storage
+  const storedToken = await tokenStorage.get();
+  if (storedToken) {
+    console.log('[SW] Using persisted session token');
+    sessionToken = storedToken;
+    return sessionToken;
+  }
+  
+  console.log('[SW] No token found in cache or storage');
+  return null;
+}
 
 self.addEventListener('install', () => {
-  console.log('[SW] Installing service worker v3.0...');
+  console.log('[SW] Installing service worker v4.0...');
   // Force the waiting service worker to become the active service worker
   self.skipWaiting();
 });
@@ -126,11 +185,16 @@ async function handleNetflixRequest(request) {
     const swOrigin = self.location.origin;
     const proxyUrl = `${swOrigin}${PROXY_ENDPOINT}`;
     
+    // Try to get session token from client
+    const sessionToken = await getSessionToken();
+    console.log('[SW] Session token for request:', sessionToken ? 'Found' : 'Not found');
+    
     // Prepare the request data for the proxy
     const requestData = {
       url: request.url,
       method: request.method,
       headers: Object.fromEntries(request.headers.entries()),
+      sessionToken: sessionToken || null,
     };
     
     // Include body for non-GET requests
@@ -153,17 +217,24 @@ async function handleNetflixRequest(request) {
       body: JSON.stringify(requestData)
     });
     
+    // Clone the response before reading it
+    const responseClone = proxyResponse.clone();
+    
     // Check if proxy returned a redirect
     if (proxyResponse.ok) {
       const contentType = proxyResponse.headers.get('content-type');
       
       if (contentType && contentType.includes('application/json')) {
-        // Check if it's a redirect response
-        const data = await proxyResponse.json();
-        if (data.redirect && data.location) {
-          console.log('[SW] Proxy indicated redirect to:', data.location);
-          // Create a redirect response
-          return Response.redirect(data.location, data.status || 302);
+        try {
+          // Check if it's a redirect response using the clone
+          const data = await responseClone.json();
+          if (data.redirect && data.location) {
+            console.log('[SW] Proxy indicated redirect to:', data.location);
+            // Create a redirect response
+            return Response.redirect(data.location, data.status || 302);
+          }
+        } catch (e) {
+          // Not JSON or parsing failed, continue with original response
         }
       }
     }
@@ -171,7 +242,7 @@ async function handleNetflixRequest(request) {
     console.log('[SW] Proxy response status:', proxyResponse.status);
     console.log('[SW] Proxy response headers:', [...proxyResponse.headers.entries()]);
     
-    // Return the proxy response directly
+    // Return the original proxy response (not the clone)
     return proxyResponse;
     
   } catch (error) {
@@ -189,6 +260,35 @@ self.addEventListener('message', (event) => {
       type: 'STATUS_RESPONSE',
       active: true,
       version: CACHE_NAME
+    });
+  }
+  
+  // Handle session token updates
+  if (event.data.type === 'SET_SESSION_TOKEN') {
+    sessionToken = event.data.token;
+    console.log('[SW] Session token updated, token exists:', !!sessionToken);
+    
+    // Persist the token
+    tokenStorage.set(sessionToken).then(() => {
+      console.log('[SW] Token persisted to storage');
+    });
+    
+    // Notify all clients about the update
+    self.clients.matchAll().then(clients => {
+      clients.forEach(client => {
+        client.postMessage({
+          type: 'SESSION_TOKEN_UPDATED',
+          hasToken: !!sessionToken
+        });
+      });
+    });
+  }
+  
+  // Clear session token
+  if (event.data.type === 'CLEAR_SESSION_TOKEN') {
+    sessionToken = null;
+    tokenStorage.clear().then(() => {
+      console.log('[SW] Session token cleared from storage');
     });
   }
 });

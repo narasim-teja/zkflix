@@ -1,0 +1,41 @@
+version: '3.8'
+
+services:
+  tee-backend:
+    build: .
+    container_name: zkflix-tee
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=development
+      - PORT=3001
+      - JWT_SECRET=your-secret-key-here-change-in-production
+      - ENCRYPTION_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      - TEE_MODE=simulation
+      - SECURE_STORAGE_PATH=/app/secure-storage
+      - LOG_LEVEL=debug
+      - HEADLESS_BROWSER=false
+      - BROWSER_TIMEOUT=30000
+      - RATE_LIMIT_WINDOW_MS=900000
+      - RATE_LIMIT_MAX_REQUESTS=100
+      - ALLOWED_ORIGINS=http://localhost:3000
+    volumes:
+      - ./secure-storage:/app/secure-storage
+      - ./logs:/app/logs
+    networks:
+      - zkflix-network
+    restart: unless-stopped
+    # For development with GUI browser
+    # Uncomment these lines if you need to see the browser
+    # environment:
+    #   - DISPLAY=host.docker.internal:0
+    # volumes:
+    #   - /tmp/.X11-unix:/tmp/.X11-unix:rw
+
+networks:
+  zkflix-network:
+    driver: bridge
+
+volumes:
+  secure-storage:
+  logs:
