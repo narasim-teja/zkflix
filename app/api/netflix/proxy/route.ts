@@ -23,18 +23,32 @@ const HEADERS_TO_REMOVE = [
 
 // Helper function to get cookies from TEE
 async function getTEECookies(sessionToken: string, domain: string): Promise<string | null> {
-  if (!TEE_ENABLED) return null;
+  if (!TEE_ENABLED) {
+    console.log('[Proxy] TEE not enabled, skipping cookie fetch');
+    return null;
+  }
   
   try {
+    console.log('[Proxy] Fetching cookies from TEE for domain:', domain);
+    console.log('[Proxy] TEE backend URL:', TEE_BACKEND_URL);
+    
     const response = await fetch(`${TEE_BACKEND_URL}/api/tee/proxy/cookies/${domain}`, {
       headers: {
         'Authorization': `Bearer ${sessionToken}`,
       },
     });
     
+    console.log('[Proxy] TEE response status:', response.status);
+    console.log('[Proxy] TEE response ok:', response.ok);
+    
     if (response.ok) {
       const data = await response.json();
+      console.log('[Proxy] TEE response data keys:', Object.keys(data));
+      console.log('[Proxy] Cookie header length:', data.cookieHeader?.length || 0);
       return data.cookieHeader;
+    } else {
+      const errorText = await response.text();
+      console.error('[Proxy] TEE error response:', errorText);
     }
   } catch (error) {
     console.error('[Proxy] Failed to get TEE cookies:', error);
@@ -51,6 +65,7 @@ export async function POST(request: NextRequest) {
     console.log('[Proxy] Received request for:', url);
     console.log('[Proxy] TEE enabled:', TEE_ENABLED);
     console.log('[Proxy] Has session token:', !!sessionToken);
+    console.log('[Proxy] Session token preview:', sessionToken ? sessionToken.substring(0, 30) + '...' : 'null');
 
     // Validate URL
     const targetUrl = new URL(url);
@@ -94,6 +109,18 @@ export async function POST(request: NextRequest) {
       }
     } else {
       console.log('[Proxy] TEE disabled or no session token. TEE_ENABLED:', TEE_ENABLED, 'Has token:', !!sessionToken);
+    }
+    
+    // Force origin headers to appear as first-party
+    proxyHeaders.set('Origin', targetUrl.origin);
+    proxyHeaders.set('Referer', targetUrl.origin + '/');
+    proxyHeaders.set('Sec-Fetch-Site', 'same-origin');
+    proxyHeaders.set('Sec-Fetch-Mode', 'navigate');
+    proxyHeaders.set('Sec-Fetch-Dest', 'document');
+    
+    // Add headers that Netflix might check for API requests
+    if (url.includes('/api/')) {
+      proxyHeaders.set('X-Netflix.request.client.user.guid', 'NFCDCH-02-' + Math.random().toString(36).substring(2, 15));
     }
 
     // Make the request to Netflix
@@ -169,6 +196,21 @@ export async function POST(request: NextRequest) {
       // Convert to text for HTML processing
       const decoder = new TextDecoder('utf-8');
       let htmlContent = decoder.decode(buffer);
+      
+      // Debug: Check if HTML contains Netflix content
+      console.log('[Proxy] HTML response size:', htmlContent.length, 'bytes');
+      console.log('[Proxy] HTML contains "Sign In":', htmlContent.includes('Sign In'));
+      console.log('[Proxy] HTML contains "Netflix":', htmlContent.includes('Netflix'));
+      console.log('[Proxy] HTML contains "billboard":', htmlContent.includes('billboard'));
+      console.log('[Proxy] HTML contains "row-with-x-columns":', htmlContent.includes('row-with-x-columns'));
+      console.log('[Proxy] HTML contains "data-uia":', htmlContent.includes('data-uia'));
+      console.log('[Proxy] HTML title:', htmlContent.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] || 'No title found');
+      
+      // Check for API endpoints in the HTML
+      const apiMatches = htmlContent.match(/\/api\/[^"'\s]+/g);
+      if (apiMatches) {
+        console.log('[Proxy] Found API endpoints:', apiMatches.slice(0, 3));
+      }
       
       // Inject base tag to handle relative URLs
       htmlContent = htmlContent.replace(

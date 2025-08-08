@@ -142,11 +142,26 @@ export async function GET(request: NextRequest) {
           console.log('[zkflix] WARNING: Netflix is showing login page despite having session!');
         }
         
-        // Check for content
+        // Check for content and page state
         setTimeout(() => {
-          const movieElements = document.querySelectorAll('[data-uia="billboard"], .billboard, .slider, [data-uia="slider"]');
+          const movieElements = document.querySelectorAll('[data-uia="billboard"], .billboard, .slider, [data-uia="slider"], .row-with-x-columns, .jawBone');
           console.log('[zkflix] Found', movieElements.length, 'content elements');
-        }, 2000);
+          
+          // Check for error messages
+          const errorElements = document.querySelectorAll('.error, [data-uia="error"], .nfp-error');
+          console.log('[zkflix] Found', errorElements.length, 'error elements');
+          
+          // Check if body is empty or has minimal content
+          console.log('[zkflix] Body innerHTML length:', document.body.innerHTML.length);
+          console.log('[zkflix] Body visible text length:', document.body.innerText.length);
+          
+          // Check for loading states
+          const loadingElements = document.querySelectorAll('.loading, [data-uia="loading"], .spinner');
+          console.log('[zkflix] Found', loadingElements.length, 'loading elements');
+          
+          // Log some of the page content for debugging
+          console.log('[zkflix] First 500 chars of body text:', document.body.innerText.substring(0, 500));
+        }, 3000);
         
         // Override window.open to prevent popups to Netflix
         const originalOpen = window.open;

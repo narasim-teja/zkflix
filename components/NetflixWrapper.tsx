@@ -5,6 +5,10 @@ import { Button } from '@/components/ui/button';
 import { Loader2, AlertCircle, CheckCircle, RefreshCw } from 'lucide-react';
 import ProxyTest from './ProxyTest';
 import TEEIntegration from './TEEIntegration';
+import NetflixBypass from './NetflixBypass';
+import NetflixPopup from './NetflixPopup';
+import NetflixPopupDebug from './NetflixPopupDebug';
+import CookieTest from './CookieTest';
 
 export default function NetflixWrapper() {
   const [swStatus, setSwStatus] = useState<'registering' | 'active' | 'error' | 'unsupported'>('registering');
@@ -195,14 +199,14 @@ export default function NetflixWrapper() {
             >
               {debugMode ? 'Hide' : 'Show'} Debug Info
             </Button>
-            <Button
+            {/* <Button
               onClick={testServiceWorker}
               variant="outline"
               size="sm"
             >
               Test SW Fetch
-            </Button>
-            <Button
+            </Button> */}
+            {/* <Button
               onClick={reloadServiceWorker}
               variant="outline"
               size="sm"
@@ -210,7 +214,7 @@ export default function NetflixWrapper() {
             >
               <RefreshCw className="h-3 w-3" />
               Reload
-            </Button>
+            </Button> */}
           </div>
         </div>
       </div>
@@ -218,7 +222,7 @@ export default function NetflixWrapper() {
       {/* Debug Panel */}
       {debugMode && (
         <div className="container mx-auto mt-4 space-y-4">
-          <div className="bg-muted/50 border rounded-md p-4">
+          {/* <div className="bg-muted/50 border rounded-md p-4">
             <h3 className="font-semibold mb-2">Debug Information</h3>
             <div className="text-sm space-y-1">
               <p>Service Worker Status: <span className="font-mono">{swStatus}</span></p>
@@ -235,9 +239,13 @@ export default function NetflixWrapper() {
                 </div>
               )}
             </div>
-          </div>
-          <ProxyTest />
+          </div> */}
+          {/* <ProxyTest /> */}
           <TEEIntegration />
+          {/* <CookieTest />
+          <NetflixPopup />
+          <NetflixPopupDebug /> */}
+          {/* <NetflixBypass /> */}
         </div>
       )}
 

@@ -1,10 +1,10 @@
 // Service worker to handle Netflix iframe embedding and request interception
-// Version: 4.0 - TEE integration
+// Version: 4.1 - TEE integration + Popup support
 const CACHE_NAME = 'zkflix-v4';
 const NETFLIX_DOMAINS = ['netflix.com', 'nflxvideo.net', 'nflximg.net', 'nflxext.com'];
 const PROXY_ENDPOINT = '/api/netflix/proxy';
 
-console.log('[SW] Service Worker version 4.0 loading...');
+console.log('[SW] Service Worker version 4.1 loading (with popup support)...');
 
 // Store session token
 let sessionToken = null;
@@ -239,8 +239,8 @@ async function handleNetflixRequest(request) {
       }
     }
     
-    console.log('[SW] Proxy response status:', proxyResponse.status);
-    console.log('[SW] Proxy response headers:', [...proxyResponse.headers.entries()]);
+    // console.log('[SW] Proxy response status:', proxyResponse.status);
+    // console.log('[SW] Proxy response headers:', [...proxyResponse.headers.entries()]);
     
     // Return the original proxy response (not the clone)
     return proxyResponse;
