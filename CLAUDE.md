@@ -62,9 +62,29 @@ When modifying this codebase:
 
 5. **TEE Integration**: 
    - The TEE backend must be running on port 3001 for authenticated Netflix access
-   - Service Worker v4.0+ includes TEE session token support
-   - Use `TEEIntegration` component to manage sessions
+   - Netflix credentials are pre-configured by admin in TEE backend
+   - Simplified POC flow: Join Queue → When it's your turn → TEE automatically creates Netflix session
    - Environment variables: `TEE_ENABLED=true` and `TEE_BACKEND_URL=http://localhost:3001`
+   - Admin manages credentials via TEE backend API, users don't need to enter credentials manually
+
+## User Flow (POC - Simplified)
+
+1. **Connect Wallet** - User connects wallet to frontend
+2. **Join Queue** - Click "Join Queue" button (calls smart contract)
+3. **Wait Your Turn** - Frontend shows position in queue
+4. **Your Turn** - When `isNextInLine`, "Start Netflix Session" button appears
+5. **Create Session** - Button calls TEE backend which:
+   - Verifies user is authorized via smart contract
+   - Uses pre-stored credentials to authenticate with Netflix
+   - Creates secure Netflix session
+6. **Access Netflix** - User gets Netflix access through TEE proxy
+
+## Admin Setup (Required)
+
+Before users can access Netflix, admin must:
+1. Store Netflix credentials in TEE backend via API
+2. Ensure TEE backend is running and connected to smart contract
+3. Monitor queue and sessions via admin scripts
 
 ## Known Limitations
 
