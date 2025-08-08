@@ -9,6 +9,7 @@ import NetflixBypass from './NetflixBypass';
 import NetflixPopup from './NetflixPopup';
 import NetflixPopupDebug from './NetflixPopupDebug';
 import CookieTest from './CookieTest';
+import QueueManager from './QueueManager';
 
 export default function NetflixWrapper() {
   const [swStatus, setSwStatus] = useState<'registering' | 'active' | 'error' | 'unsupported'>('registering');
@@ -161,7 +162,7 @@ export default function NetflixWrapper() {
       <div className="bg-card border-b p-4">
         <div className="container mx-auto">
           <div className="flex items-center justify-between mb-2">
-            <h1 className="text-xl font-bold">zkflix Netflix Wrapper</h1>
+            <h1 className="text-xl font-bold">zkflix</h1>
             <div className="flex items-center gap-2">
               {swStatus === 'registering' && (
                 <>
@@ -242,6 +243,7 @@ export default function NetflixWrapper() {
           </div> */}
           {/* <ProxyTest /> */}
           <TEEIntegration />
+          <QueueManager />
           {/* <CookieTest />
           <NetflixPopup />
           <NetflixPopupDebug /> */}
@@ -305,7 +307,7 @@ export default function NetflixWrapper() {
       )}
 
       {/* POC Notice */}
-      {swStatus === 'active' && isIframeLoaded && (
+      {/* {swStatus === 'active' && isIframeLoaded && (
         <div className="fixed bottom-4 right-4 max-w-sm bg-card border rounded-md p-3 shadow-lg">
           <p className="text-sm font-semibold mb-1">POC Status</p>
           <p className="text-xs text-muted-foreground">
@@ -313,7 +315,7 @@ export default function NetflixWrapper() {
             Check console for intercepted requests.
           </p>
         </div>
-      )}
+      )} */}
     </div>
   );
 }

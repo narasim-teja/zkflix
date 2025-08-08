@@ -1,6 +1,6 @@
 import { NetflixAuthService } from './netflix-auth.service';
 import { CredentialStorageService } from './credential-storage.service';
-import { SessionManagerService } from './session-manager.service';
+import { SessionManager } from './session-manager.service';
 import { Credentials, SessionData, TEEConfig, Cookie } from '../types';
 import { logger } from '../utils/logger';
 import fs from 'fs/promises';
@@ -9,7 +9,7 @@ import path from 'path';
 export class TEEService {
   private netflixAuth: NetflixAuthService;
   private credentialStorage: CredentialStorageService;
-  private sessionManager: SessionManagerService;
+  private sessionManager: SessionManager;
   private config: TEEConfig;
   private isInitialized: boolean = false;
 
@@ -17,7 +17,7 @@ export class TEEService {
     this.config = config;
     this.netflixAuth = new NetflixAuthService();
     this.credentialStorage = new CredentialStorageService(config);
-    this.sessionManager = new SessionManagerService(config.storagePath);
+    this.sessionManager = new SessionManager(config.storagePath, this.credentialStorage);
   }
 
   async initialize(): Promise<void> {
@@ -64,8 +64,8 @@ export class TEEService {
     logger.info('Credentials and session cookies stored', { userId });
   }
 
-  async createSession(userId: string): Promise<SessionData> {
-    logger.info('Creating session for user', { userId });
+  async createSession(userId: string, userAddress?: string): Promise<SessionData> {
+    logger.info('Creating session for user', { userId, userAddress });
     
     // Check if user already has active session
     const existingSession = this.sessionManager.getActiveSessionByUserId(userId);
@@ -114,8 +114,8 @@ export class TEEService {
       }), 'utf8');
     }
     
-    // Create managed session with cookies
-    const session = await this.sessionManager.createSession(userId, cookies);
+    // Create managed session with cookies (skip blockchain verification if no userAddress)
+    const session = await this.sessionManager.createSession(userId, userAddress || '', cookies);
     
     logger.info('Session created successfully', { userId, sessionId: session.id });
     return session;
@@ -219,6 +219,14 @@ export class TEEService {
 
   async cleanup(): Promise<void> {
     logger.info('Cleaning up TEE service');
+    await this.sessionManager.cleanup();
     await this.netflixAuth.cleanup();
+  }
+
+  /**
+   * Get the session manager instance for queue API access
+   */
+  getSessionManager(): SessionManager {
+    return this.sessionManager;
   }
 }

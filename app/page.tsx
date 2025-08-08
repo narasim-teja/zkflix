@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Play, Shield, Users, Clock } from 'lucide-react';
+import QueueManager from '@/components/QueueManager';
 
 export default function Home() {
   return (
@@ -14,10 +15,13 @@ export default function Home() {
           <p className="text-xl text-muted-foreground mb-8 max-w-2xl mx-auto">
             A decentralized Netflix wrapper powered by service workers, bringing Web3 capabilities to streaming
           </p>
+          <div className="mb-8">
+            <QueueManager />
+          </div>
           <Link href="/netflix">
-            <Button size="lg" className="gap-2">
+            <Button size="lg" variant="outline" className="gap-2">
               <Play className="h-5 w-5" />
-              Launch Netflix Wrapper
+              Go to Netflix (requires session)
             </Button>
           </Link>
         </div>

@@ -12,10 +12,13 @@ export interface Credentials {
 export interface SessionData {
   id: string;
   userId: string;
+  userAddress?: string;
   cookies: Cookie[];
   createdAt: number;
   expiresAt: number;
   isActive: boolean;
+  startTime: number;
+  endTime?: number;
 }
 
 export interface Cookie {

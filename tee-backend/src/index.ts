@@ -7,6 +7,7 @@ import { TEEService } from './services/tee.service';
 import { TEEConfig } from './types';
 import { createAuthRouter } from './api/auth.router';
 import { createProxyRouter } from './api/proxy.router';
+import { createQueueRouter } from './api/queue.router';
 import { logger } from './utils/logger';
 import { CredentialStorageService } from './services/credential-storage.service';
 
@@ -54,6 +55,7 @@ const teeService = new TEEService(teeConfig);
 // Routes
 app.use('/api/tee/auth', createAuthRouter(teeService));
 app.use('/api/tee/proxy', createProxyRouter(teeService));
+app.use('/api/tee/queue', createQueueRouter(teeService.getSessionManager()));
 
 // Health check
 app.get('/health', (req, res) => {

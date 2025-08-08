@@ -251,10 +251,13 @@ export class NetflixAuthService {
     const sessionData: SessionData = {
       id: `sess_${uuidv4()}`,
       userId: '', // Will be set by the calling service
+      userAddress: '', // Will be set by the calling service
       cookies,
       createdAt: Date.now(),
       expiresAt: Date.now() + (24 * 60 * 60 * 1000), // 24 hours
       isActive: true,
+      startTime: Date.now(),
+      endTime: Date.now() + (24 * 60 * 60 * 1000),
     };
     
     return sessionData;

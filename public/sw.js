@@ -61,6 +61,35 @@ async function getSessionToken() {
     return sessionToken;
   }
   
+  // Try to sync with localStorage from main app
+  try {
+    const clients = await self.clients.matchAll();
+    if (clients.length > 0) {
+      // Ask the main app for the token
+      const messageChannel = new MessageChannel();
+      return new Promise((resolve) => {
+        messageChannel.port1.onmessage = (event) => {
+          if (event.data.token) {
+            console.log('[SW] Received token from main app');
+            sessionToken = event.data.token;
+            tokenStorage.set(sessionToken);
+            resolve(sessionToken);
+          } else {
+            resolve(null);
+          }
+        };
+        clients[0].postMessage({
+          type: 'REQUEST_SESSION_TOKEN'
+        }, [messageChannel.port2]);
+        
+        // Timeout after 1 second
+        setTimeout(() => resolve(null), 1000);
+      });
+    }
+  } catch (e) {
+    console.error('[SW] Error syncing token with main app:', e);
+  }
+  
   console.log('[SW] No token found in cache or storage');
   return null;
 }

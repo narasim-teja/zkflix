@@ -1,0 +1,32 @@
+{
+  "name": "contracts",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "npx hardhat test",
+    "compile": "npx hardhat compile",
+    "deploy:local": "npx hardhat run scripts/deploy.ts --network hardhat",
+    "deploy:base-sepolia": "npx hardhat run scripts/deploy.ts --network base-sepolia",
+    "verify": "npx hardhat verify --network base-sepolia",
+    "admin:check": "npx hardhat run scripts/admin-check-queue.ts --network base-sepolia",
+    "admin:reset": "npx hardhat run scripts/admin-reset-queue.ts --network base-sepolia",
+    "admin:remove": "npx hardhat run scripts/admin-remove-user.ts --network base-sepolia --"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^6.1.0",
+    "@nomicfoundation/hardhat-verify": "^2.1.1",
+    "@openzeppelin/contracts": "^5.4.0",
+    "@types/node": "^24.2.1",
+    "ethers": "^6.15.0",
+    "hardhat": "^2.26.2",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.2"
+  },
+  "dependencies": {
+    "dotenv": "^17.2.1"
+  }
+}
